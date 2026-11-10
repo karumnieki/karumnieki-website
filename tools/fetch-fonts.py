@@ -1,6 +1,6 @@
 """fetch-fonts.py: self-host the four faces the brief loads.
 
-Playfair Display 500, Lora 400, Source Sans 3 400 and 600, latin + latin-ext woff2, fetched through the Google
+Playfair Display 500, Lora 400, Source Sans 3 400 and 600, latin + latin-ext + cyrillic woff2, fetched through the Google
 Fonts CSS API with a Chrome user agent (so it answers with woff2 and unicode-range subsets), saved into
 site/fonts and declared in site/css/fonts.css with the same unicode-range per subset (2026-09-03).
 Usage: python fetch-fonts.py [--keep-existing]
@@ -45,7 +45,7 @@ block_re = re.compile(r"/\*\s*([a-z-]+)\s*\*/\s*@font-face\s*\{(.*?)\}", re.S)
 faces = {}
 order = []
 for subset, body in block_re.findall(css):
-    if subset not in ("latin", "latin-ext"):
+    if subset not in ("latin", "latin-ext", "cyrillic"):
         continue
     fam = re.search(r"font-family:\s*'([^']+)'", body).group(1)
     weight = int(re.search(r"font-weight:\s*(\d+)", body).group(1))
@@ -82,9 +82,16 @@ for key in order:
         % (f["fam"], label, f["subset"], f["fam"], wdecl, fname, f["urange"])
     )
 header = ("/* Self-hosted fonts for karumnieki.lv v1. Files fetched from Google Fonts on 2026-09-03 by\n"
-          "   tools/fetch-fonts.py; SIL Open Font License for all three families. Latin + latin-ext only.\n"
+          "   tools/fetch-fonts.py; SIL Open Font License for all three families. Latin and latin-ext for every page,\n"
+          "   cyrillic for the Russian pages: unicode-range keeps the Latvian and English pages from fetching it.\n"
           "   Source Sans 3 is one variable file per subset: the API answers the 400 and the 600 request with the\n"
           "   same bytes, so the 400 600 range below serves a real 600 (proved by render 2026-09-11 with\n"
           "   tools/font-weight-test.html: 600.05px from the file against 582.25px for a synthetic bold). */\n\n")
-io.open(CSS_OUT, "w", encoding="utf-8").write(header + "\n".join(rules))
+# the size-matched fallback faces at the end of the file are written by hand: keep them
+tail = ""
+if os.path.exists(CSS_OUT):
+    old = io.open(CSS_OUT, encoding="utf-8").read()
+    cut = old.find("/* Fallback faces sized")
+    tail = "\n" + old[cut:] if cut >= 0 else ""
+io.open(CSS_OUT, "w", encoding="utf-8").write(header + "\n".join(rules) + tail)
 print("wrote %s with %d @font-face rules, %d KB of woff2" % (CSS_OUT, len(rules), total // 1024))

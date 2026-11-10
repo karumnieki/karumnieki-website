@@ -15,7 +15,7 @@ const TEXT = {
   vards: 'Vārds, uzvārds', talrunis: 'Tālrunis', epasts: 'E-pasts', datums: 'Datumi', pasakuma_veids: 'Pasākuma veids',
   viesu_skaits: 'Viesu skaits', gultas_vietas: 'Gultas vietu skaits', papildus: 'Papildus', zvanit_man: 'Labāk piezvaniet man',
   komentars: 'Komentārs', valoda: 'Valoda', nav: 'nav norādīts', ja: 'jā',
-  lv: 'latviešu (atbildiet latviski)', en: 'angļu (atbildiet angliski)',
+  lv: 'latviešu (atbildiet latviski)', en: 'angļu (atbildiet angliski)', ru: 'krievu (atbildiet krieviski)',
 };
 const EXTRAS = { pirts: 'Pirts', kubuls: 'Kubuls', edinasana: 'Ēdināšana', muzikanti: 'Muzikanti', vaditajs: 'Pasākuma vadītājs', sporta_laukums: 'Sporta laukums' };
 const LIMIT = { vards: 120, talrunis: 40, epasts: 160, pasakuma_veids: 160, komentars: 2000 };
@@ -60,7 +60,7 @@ export function readEnquiry(raw) {
     vards: clean(raw.vards, LIMIT.vards), talrunis: clean(raw.talrunis, LIMIT.talrunis), epasts: clean(raw.epasts, LIMIT.epasts),
     datums_no: isoDate(raw.datums_no), datums_lidz: isoDate(raw.datums_lidz), pasakuma_veids: clean(raw.pasakuma_veids, LIMIT.pasakuma_veids),
     viesu_skaits: count(raw.viesu_skaits), gultas_vietas: count(raw.gultas_vietas), komentars: clean(raw.komentars, LIMIT.komentars, true),
-    valoda: raw.valoda === 'en' ? 'en' : 'lv', zvanit_man: raw.zvanit_man === true,
+    valoda: raw.valoda === 'en' || raw.valoda === 'ru' ? raw.valoda : 'lv', zvanit_man: raw.zvanit_man === true,
     papildus: Object.keys(EXTRAS).filter(k => raw[k] === true),
   };
   if (!d.vards) { return { error: 'vards' }; }

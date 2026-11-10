@@ -148,6 +148,7 @@ figure { margin: 0; }
 .header-tel-square { display: inline-flex; flex: none; width: 44px; height: 44px; align-items: center; justify-content: center; background: var(--amber); color: var(--ink); border-radius: 2px; }
 .header-tel-square svg { width: 22px; height: 22px; }
 .btn-header { min-height: 44px; padding: 0 14px; font-size: 13px; }
+@media (max-width: 389px) { .btn-header { padding: 0 8px; } }
 .nav-toggle { flex: none; width: 44px; height: 44px; border: 0; background: transparent; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink); }
 .burger, .burger::before, .burger::after { display: block; width: 22px; height: 2px; background: currentColor; position: relative; }
 .burger::before, .burger::after { content: ''; position: absolute; left: 0; }
@@ -158,20 +159,23 @@ figure { margin: 0; }
 .site-nav a { text-decoration: none; color: var(--ink); }
 .nav-extra svg { width: 20px; height: 20px; }
 
-/* LV | EN. In the header: the menu labels' type, between the menu links and the phone number,
-   the page you are on in ink and the other in ink-soft. On a phone only the other language shows, left of the menu
-   button, 36px wide with its tap area reaching into the gaps to 44px; below 360 the header is full, so it is in the
-   menu only. In the menu: the same pair with the full names (Latviski | English) after WhatsApp and the phone. */
+/* LV | EN | RU. In the header: the menu labels' type, between the menu links and the phone number,
+   the page you are on in ink and the others in ink-soft. On a phone only the other two languages show, left of the
+   menu button, 28px each with tap areas reaching past them to the sides; below 360 the header is full, so they are in the menu
+   only. In the menu: the same row with the full names (Latviski | English | Русский) after WhatsApp and the phone.
+   The one Cyrillic word on the Latvian and English pages is drawn in a system font, so those pages fetch no Cyrillic
+   web font just for it. */
 .lang-switch { display: inline-flex; align-items: center; flex: none; }
 .lang-switch a { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 6px; font: 600 var(--fs-eyebrow)/1 var(--font-sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); text-decoration: none; }
 .lang-switch a[aria-current] { color: var(--ink); }
 .lang-switch a:not([aria-current]):hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--sand); text-underline-offset: 4px; }
 .lang-sep { color: var(--sand); }
+html:not([lang="ru"]) .lang-switch a[hreflang="ru"] .lang-name { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
 .lang-icon { display: none; }
 .header-inner > .lang-switch .lang-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 899px) {
   .header-inner > .lang-switch a[aria-current], .header-inner > .lang-switch .lang-sep { display: none; }
-  .header-inner > .lang-switch a { min-width: 36px; padding: 0 4px; font-size: 13px; color: var(--ink); }
+  .header-inner > .lang-switch a { min-width: 28px; padding: 0 1px; font-size: 13px; color: var(--ink); }
   .header-inner > .lang-switch a::after { content: ''; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px; }
 }
 @media (max-width: 359px) { .header-inner > .lang-switch { display: none; } }

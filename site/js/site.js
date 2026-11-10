@@ -1,17 +1,18 @@
 /* Kārumnieki v1: measurement (GTM behind consent) and the cookie banner, drawer, sticky bar, gallery lightbox, the
    map, map share, the thank-you dialog, the language switch. No dependencies. One script for every page (index.html,
-   en/index.html and the policy pages). */
+   en/index.html, ru/index.html and the policy pages). */
 (function () {
   'use strict';
   var body = document.body;
 
-  /* Every word this script writes, in both languages, picked by <html lang>. The words in the
-     page itself live in index.html and en/index.html; tools/parity.py checks that both sets hold the same keys. */
+  /* Every word this script writes, in all three languages, picked by <html lang>. The words in the
+     page itself live in index.html, en/index.html and ru/index.html; tools/parity.py checks that the sets hold the same keys. */
   var STRINGS = {
-    lv: { gallery: 'Galerijas attēls', close: 'Aizvērt', prev: 'Iepriekšējais attēls', next: 'Nākamais attēls', copied: 'Saite nokopēta', map: 'Kārumnieki kartē', sending: 'Sūta…', sendError: 'Neizdevās nosūtīt. Lūdzu, mēģiniet vēlreiz vai zvaniet', dateRangeError: 'Beigu datums nevar būt agrāks par sākuma datumu.', reviewOne: 'atsauksme', reviewMany: 'atsauksmes', outOf: 'no 5', readAll: 'Lasīt visu', readLess: 'Rādīt mazāk', googleReview: 'Google atsauksme', byGoogle: 'tulkojis Google', openQ: '„', closeQ: '”', openPhoto: 'Atvērt bildi', guestPhoto: 'Viesa bilde', guestPhotos: 'Viesu bildes', carousel: 'karuselis', slide: 'atsauksme', googleReviews: 'Google atsauksmes', prevReview: 'Iepriekšējā atsauksme', nextReview: 'Nākamā atsauksme' },
-    en: { gallery: 'Gallery image', close: 'Close', prev: 'Previous image', next: 'Next image', copied: 'Link copied', map: 'Kārumnieki on the map', sending: 'Sending…', sendError: 'Sending failed. Please try again or call', dateRangeError: 'The end date cannot be before the start date.', reviewOne: 'review', reviewMany: 'reviews', outOf: 'out of 5', readAll: 'Read all', readLess: 'Show less', googleReview: 'Google review', byGoogle: 'translated by Google', openQ: '“', closeQ: '”', openPhoto: 'Open photo', guestPhoto: 'Guest photo', guestPhotos: 'Guests’ photos', carousel: 'carousel', slide: 'review', googleReviews: 'Google reviews', prevReview: 'Previous review', nextReview: 'Next review' }
+    lv: { gallery: 'Galerijas attēls', close: 'Aizvērt', prev: 'Iepriekšējais attēls', next: 'Nākamais attēls', copied: 'Saite nokopēta', map: 'Kārumnieki kartē', sending: 'Sūta…', sendError: 'Neizdevās nosūtīt. Lūdzu, mēģiniet vēlreiz vai zvaniet', dateRangeError: 'Beigu datums nevar būt agrāks par sākuma datumu.', reviewOne: 'atsauksme', reviewFew: 'atsauksmes', reviewMany: 'atsauksmes', outOf: 'no 5', readAll: 'Lasīt visu', readLess: 'Rādīt mazāk', googleReview: 'Google atsauksme', byGoogle: 'tulkojis Google', openQ: '„', closeQ: '”', openPhoto: 'Atvērt bildi', guestPhoto: 'Viesa bilde', guestPhotos: 'Viesu bildes', carousel: 'karuselis', slide: 'atsauksme', googleReviews: 'Google atsauksmes', prevReview: 'Iepriekšējā atsauksme', nextReview: 'Nākamā atsauksme' },
+    en: { gallery: 'Gallery image', close: 'Close', prev: 'Previous image', next: 'Next image', copied: 'Link copied', map: 'Kārumnieki on the map', sending: 'Sending…', sendError: 'Sending failed. Please try again or call', dateRangeError: 'The end date cannot be before the start date.', reviewOne: 'review', reviewFew: 'reviews', reviewMany: 'reviews', outOf: 'out of 5', readAll: 'Read all', readLess: 'Show less', googleReview: 'Google review', byGoogle: 'translated by Google', openQ: '“', closeQ: '”', openPhoto: 'Open photo', guestPhoto: 'Guest photo', guestPhotos: 'Guests’ photos', carousel: 'carousel', slide: 'review', googleReviews: 'Google reviews', prevReview: 'Previous review', nextReview: 'Next review' },
+    ru: { gallery: 'Изображение галереи', close: 'Закрыть', prev: 'Предыдущее изображение', next: 'Следующее изображение', copied: 'Ссылка скопирована', map: 'Kārumnieki на карте', sending: 'Отправка…', sendError: 'Не удалось отправить. Попробуйте ещё раз или позвоните', dateRangeError: 'Дата окончания не может быть раньше даты начала.', reviewOne: 'отзыв', reviewFew: 'отзыва', reviewMany: 'отзывов', outOf: 'из 5', readAll: 'Читать полностью', readLess: 'Свернуть', googleReview: 'Отзыв в Google', byGoogle: 'перевод Google', openQ: '«', closeQ: '»', openPhoto: 'Открыть фото', guestPhoto: 'Фото гостя', guestPhotos: 'Фото гостей', carousel: 'карусель', slide: 'отзыв', googleReviews: 'Отзывы Google', prevReview: 'Предыдущий отзыв', nextReview: 'Следующий отзыв' }
   };
-  var T = STRINGS[document.documentElement.lang === 'en' ? 'en' : 'lv'];
+  var T = STRINGS[document.documentElement.lang] || STRINGS.lv;
 
   /* Measurement: Google Tag Manager, loaded only after the visitor has agreed to analytics. Until then nothing is
      requested from Google at all (Consent Mode stays at its denied defaults, and gtm.js is never fetched).
@@ -30,7 +31,7 @@
   var GTM_ID = 'GTM-K3334MP7';
   var CONSENT_KEY = 'karumnieki-consent';
   var CONSENT_DAYS = 180; /* six months; neither DVI nor the EDPB sets a period */
-  var LANG = document.documentElement.lang === 'en' ? 'en' : 'lv';
+  var LANG = STRINGS[document.documentElement.lang] ? document.documentElement.lang : 'lv';
   window.dataLayer = window.dataLayer || [];
   function gtag() { window.dataLayer.push(arguments); }
   gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
@@ -577,14 +578,22 @@
   var reviewRow = document.querySelector('.js-reviews');
   var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-6 3.3 1.3-6.6L2.4 9.4l6.7-.8z"/></svg>';
   var CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>';
-  function isOne(n) { return LANG === 'lv' ? n % 10 === 1 && n % 100 !== 11 : n === 1; }
+  function reviewWord(n) {
+    if (LANG === 'lv') { return n % 10 === 1 && n % 100 !== 11 ? T.reviewOne : T.reviewMany; }
+    if (LANG === 'ru') {
+      var d = n % 10, h = n % 100;
+      if (d === 1 && h !== 11) { return T.reviewOne; }
+      return d >= 2 && d <= 4 && (h < 12 || h > 14) ? T.reviewFew : T.reviewMany;
+    }
+    return n === 1 ? T.reviewOne : T.reviewMany;
+  }
   function showRating(meta) {
     var rating = Number(meta.rating);
     var count = Number(meta.count);
     if (!(rating > 0 && rating <= 5) || !(count > 0 && count % 1 === 0)) { return; }
     var r = rating.toFixed(1);
-    if (LANG === 'lv') { r = r.replace('.', ','); }
-    var c = count + ' ' + (isOne(count) ? T.reviewOne : T.reviewMany);
+    if (LANG !== 'en') { r = r.replace('.', ','); }
+    var c = count + ' ' + reviewWord(count);
     Array.prototype.forEach.call(document.querySelectorAll('.js-g-rating'), function (el) { el.textContent = r; });
     Array.prototype.forEach.call(document.querySelectorAll('.js-g-count'), function (el) { el.textContent = c; });
   }
@@ -808,8 +817,10 @@
     reviewRow.hidden = true;
   }
   /* asked for only when the block comes within a screen or so of view (2026-10-13: loading it with the page cost the
-     phone's Speed Index for a block most visitors reach late or never; and who never gets there asks nothing) */
-  if (REVIEWS_ENDPOINT && reviewRow && window.fetch) {
+     phone's Speed Index for a block most visitors reach late or never; and who never gets there asks nothing).
+     The Russian page has no feed of its own yet (the nightly job fills lv and en), so it keeps its three translated
+     quotes and asks nothing. */
+  if (REVIEWS_ENDPOINT && reviewRow && window.fetch && LANG !== 'ru') {
     var reviewsAsked = false;
     var loadReviews = function () {
       if (reviewsAsked) { return; }

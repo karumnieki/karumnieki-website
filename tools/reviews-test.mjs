@@ -24,6 +24,7 @@ const { chromium } = require('playwright-core');
 const url = process.argv[2];
 if (!url) { console.error('usage: node tools/reviews-test.mjs <url>'); process.exit(2); }
 const EN = /\/en\/?$/.test(url);
+const RU = /\/ru\/?$/.test(url);
 const LANG = EN ? 'en' : 'lv';
 const TEST = 'https://reviews.test/atsauksmes/';
 const GOOGLE = 'https://search.google.com/local/reviews?placeid=ChIJy2ZJLKBP6UYRNVJRpDEdHy0';
@@ -124,6 +125,20 @@ const settle = async p => {
     return sl && Math.abs(vp.scrollLeft - i * vp.clientWidth) < 2 && Math.abs(vp.offsetHeight - sl.offsetHeight) <= 2;
   }, null, { timeout: 4000, polling: 100 }).catch(() => {});
 };
+
+// The Russian page has no feed yet: even with an address set it asks nothing and keeps its own quotes and numbers
+if (RU) {
+  const v = await visit('russian page', ok);
+  const s = await v.state();
+  if (v.asked.length) failures.push('russian page: asked for ' + v.asked.join(', '));
+  if (s.carousels || s.leadHidden || s.rowHidden || s.staticQuotes !== 2) failures.push(`russian page: ${s.carousels} carousels, ${s.staticQuotes} quotes; want its own`);
+  if (s.ratings.some(r => r !== '4,8') || s.counts.some(c => c !== '210 отзывов')) failures.push(`russian page: numbers ${s.ratings} ${s.counts}`);
+  if (v.errors.length) failures.push('russian page: ' + v.errors.join(' | '));
+  await browser.close();
+  if (failures.length) { console.log('FAIL:\n  ' + failures.join('\n  ')); process.exit(1); }
+  console.log('PASS: the Russian page asks for no feed and keeps its own three quotes');
+  process.exit(0);
+}
 
 // 1. good data
 {

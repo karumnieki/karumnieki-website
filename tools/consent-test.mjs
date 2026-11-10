@@ -136,7 +136,7 @@ for (const [w, h] of [[390, 844], [768, 1024], [1440, 900]]) {
 
 // 4. an expired choice
 {
-  const days = await (async () => { const r = await fetch(new URL('js/site.js', url.replace(/en\/$/, ''))); const m = (await r.text()).match(/CONSENT_DAYS = (\d+);/); return m ? Number(m[1]) : null; })();
+  const days = await (async () => { const r = await fetch(new URL('js/site.js', url.replace(/(en|ru)\/$/, ''))); const m = (await r.text()).match(/CONSENT_DAYS = (\d+);/); return m ? Number(m[1]) : null; })();
   if (!days) fail('expired: no CONSENT_DAYS in site.js');
   else {
     const old = new Date(Date.now() - (days + 1) * 864e5).toISOString();

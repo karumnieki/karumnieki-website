@@ -1,6 +1,7 @@
-"""parity.py: keep the Latvian pages and their English twins in step: site/index.html and site/en/index.html, and
-since 2026-10-04 the two policy pages (privatuma-politika and sikdatnu-politika, in English privacy-policy and
-cookie-policy under en/), all listed in PAIRS.
+"""parity.py: keep the Latvian pages and their English and Russian twins in step: site/index.html, site/en/index.html
+and site/ru/index.html, and since 2026-10-04 the two policy pages (privatuma-politika and sikdatnu-politika, in English
+privacy-policy and cookie-policy under en/, in Russian politika-konfidencialnosti and politika-cookie under ru/), all
+listed in PAIRS.
 
 The two pages are the same HTML with different words (chosen over a template: both stay
 plain pages anyone can edit, and this check is what stops them drifting apart). It reads both and compares them tag by
@@ -18,6 +19,7 @@ so add it there rather than loosening a rule.
 Usage:
   python parity.py                   check both pages, exit 1 on any difference (lint.py runs this too)
   python parity.py --sheet out.html  also write the LV | EN side-by-side table used to review the English
+  python parity.py --sheet-ru out.html  also write the LV | RU table of all three pages, for the Russian reader
 """
 import difflib
 import html
@@ -32,19 +34,24 @@ from urllib.parse import parse_qs, urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.normpath(os.path.join(HERE, "..", "site"))
-# Each Latvian page and its English twin, with the addresses their canonical and hreflang links must carry. Only the
+# Each Latvian page and its English and Russian twins, with the addresses their canonical and hreflang links must carry. Only the
 # home pages hold the enquiry form, so only they carry the hidden valoda field.
 PAIRS = (
-    {"lv": "index.html", "en": "en/index.html", "valoda": True,
-     "url": {"lv": "https://karumnieki.lv/", "en": "https://karumnieki.lv/en/"}},
-    {"lv": "privatuma-politika/index.html", "en": "en/privacy-policy/index.html", "valoda": False,
-     "url": {"lv": "https://karumnieki.lv/privatuma-politika/", "en": "https://karumnieki.lv/en/privacy-policy/"}},
-    {"lv": "sikdatnu-politika/index.html", "en": "en/cookie-policy/index.html", "valoda": False,
-     "url": {"lv": "https://karumnieki.lv/sikdatnu-politika/", "en": "https://karumnieki.lv/en/cookie-policy/"}},
+    {"lv": "index.html", "en": "en/index.html", "ru": "ru/index.html", "valoda": True,
+     "url": {"lv": "https://karumnieki.lv/", "en": "https://karumnieki.lv/en/", "ru": "https://karumnieki.lv/ru/"}},
+    {"lv": "privatuma-politika/index.html", "en": "en/privacy-policy/index.html",
+     "ru": "ru/politika-konfidencialnosti/index.html", "valoda": False,
+     "url": {"lv": "https://karumnieki.lv/privatuma-politika/", "en": "https://karumnieki.lv/en/privacy-policy/",
+             "ru": "https://karumnieki.lv/ru/politika-konfidencialnosti/"}},
+    {"lv": "sikdatnu-politika/index.html", "en": "en/cookie-policy/index.html",
+     "ru": "ru/politika-cookie/index.html", "valoda": False,
+     "url": {"lv": "https://karumnieki.lv/sikdatnu-politika/", "en": "https://karumnieki.lv/en/cookie-policy/",
+             "ru": "https://karumnieki.lv/ru/politika-cookie/"}},
 )
 # A link from an English page to an English page is the twin of the Latvian page's link to the Latvian page (the home
 # page, a policy), so before comparing, an English address is read as its Latvian twin's (paths from the site root).
-TWIN = {"en": ".", "en/privacy-policy": "privatuma-politika", "en/cookie-policy": "sikdatnu-politika"}
+TWIN = {"en": ".", "en/privacy-policy": "privatuma-politika", "en/cookie-policy": "sikdatnu-politika",
+        "ru": ".", "ru/politika-konfidencialnosti": "privatuma-politika", "ru/politika-cookie": "sikdatnu-politika"}
 
 # EXCEPTIONS, the only places the two pages may differ beyond their words:
 #   html lang          lv on the Latvian page, en on the English one (asserted, not ignored)
@@ -55,6 +62,8 @@ TWIN = {"en": ".", "en/privacy-policy": "privatuma-politika", "en/cookie-policy"
 #   https://wa.me/...  the prefilled WhatsApp message is in the page's language, so only the part before ? is
 #                      compared; the message itself goes into the review sheet
 #   input[name=valoda] the hidden field that tells the owner which language the enquiry came from (asserted)
+#   data-edit          the owner edits only the Latvian and English pages (tools/check_edit.py), so the Russian pages
+#                      carry no markers and the attribute is left out when a Russian page is compared
 
 TRANSLATABLE = {"alt", "title", "aria-label", "placeholder", "data-caption", "data-text"}
 TRANSLATABLE_META = {"description", "og:title", "og:description", "og:image:alt", "og:locale", "og:locale:alternate"}
@@ -67,12 +76,15 @@ ALLOWED_LV_WORDS = {"kārumnieki", "katrīna"}
 # Text that is the same in both languages on purpose. Any other slot left identical is untranslated, which catches a
 # Latvian word with no Latvian letters in it ("pirts", "kubuls") that the letter check cannot see.
 NEUTRAL = {"", "Kārumnieki", "- Kārumnieki", "WhatsApp", "Facebook", "karumnieki@gmail.com", "+371 29338444",
-           "LV", "EN", "Latviski", "English", "|", "·", ".", ",", "© OpenStreetMap",
+           "LV", "EN", "RU", "Latviski", "English", "Русский", "ru_RU", "|", "·", ".", ",", "© OpenStreetMap",
            # the policy pages: names of stored items, and the data protection authority's contacts
            "karumnieki-consent", "_ga", "_ga_GQS1ZY72EX", "Cloudflare Turnstile", "pasts@dvi.gov.lv", "www.dvi.gov.lv",
            "Kalnabeites, Siguldas pagasts,",  # the postal address stays Latvian: it is what a satnav needs
            # the rating lines since 2026-10-12: the numbers sit in their own spans (site.js keeps them current)
            "Google", "Google ·"}
+# Text that stays exactly as in Latvian on the Russian pages: the decimal comma is the same, and the whole postal
+# address stays Latvian there (what a satnav needs; the English pages add ", Latvia", the Russian ones do not)
+NEUTRAL_RU = {"4,8", "Siguldas novads, LV-2150", "Kalnabeites, Siguldas pagasts, Siguldas novads, LV-2150"}
 
 
 class Page(HTMLParser):
@@ -128,10 +140,11 @@ class Page(HTMLParser):
         if not path:
             return tail
         path = posixpath.normpath(posixpath.join(self.folder, path))
-        if self.lang == "en":
-            # an English page's link to an English page reads as its Latvian twin's; a link from an English page
-            # straight to a Latvian page is marked, so it can never pass for the twin link
-            path = TWIN[path] if path in TWIN else ("(a Latvian page) " + path if path in TWIN.values() else path)
+        if self.lang != "lv":
+            # a translated page's link to a page in its own language reads as its Latvian twin's; a link from it
+            # straight to a Latvian page (or to the other translation) is marked, so it can never pass for the twin link
+            own = path == self.lang or path.startswith(self.lang + "/")
+            path = TWIN[path] if own and path in TWIN else ("(another language) " + path if path in TWIN or path in TWIN.values() else path)
         return path + tail
 
     def norm_urls(self, name, value):
@@ -253,27 +266,35 @@ def js_problems():
     path = os.path.join(SITE, "js", "site.js")
     js = io.open(path, encoding="utf-8").read()
     sets = {lang: set(re.findall(r"(\w+)\s*:", body))
-            for lang, body in re.findall(r"^\s*(lv|en):\s*\{([^}]*)\}", js, re.M)}
-    if set(sets) != {"lv", "en"}:
-        return ["parity: js/site.js has no lv and en string sets at the top"]
+            for lang, body in re.findall(r"^\s*(lv|en|ru):\s*\{([^}]*)\}", js, re.M)}
+    if set(sets) != {"lv", "en", "ru"}:
+        return ["parity: js/site.js has no lv, en and ru string sets at the top"]
     out = []
-    if sets["lv"] != sets["en"]:
-        out.append("parity: js/site.js string keys differ: only lv %s, only en %s"
-                   % (sorted(sets["lv"] - sets["en"]), sorted(sets["en"] - sets["lv"])))
-    for used in sorted(set(re.findall(r"\bT\.(\w+)", js)) - sets["lv"] - sets["en"]):
-        out.append("parity: js/site.js uses T.%s, which neither string set defines" % used)
+    for other in ("en", "ru"):
+        if sets["lv"] != sets[other]:
+            out.append("parity: js/site.js string keys differ: only lv %s, only %s %s"
+                       % (sorted(sets["lv"] - sets[other]), other, sorted(sets[other] - sets["lv"])))
+    for used in sorted(set(re.findall(r"\bT\.(\w+)", js)) - sets["lv"] - sets["en"] - sets["ru"]):
+        out.append("parity: js/site.js uses T.%s, which no string set defines" % used)
     return out
 
 
-def run(pair=PAIRS[0]):
-    """Returns (problems, lv page, en page, aligned) for one pair. Slots are compared only when the skeletons match."""
-    names = {"lv": pair["lv"], "en": pair["en"]}
-    lv, en = load("lv", names["lv"]), load("en", names["en"])
-    if lv is None or en is None:
-        return ["parity: site/%s missing" % (names["lv"] if lv is None else names["en"])], lv, en, False
-    hreflang = {"lv": pair["url"]["lv"], "en": pair["url"]["en"], "x-default": pair["url"]["lv"]}
+def skeleton(page, drop_edit):
+    """The page's skeleton as a list of keys; without the owner's data-edit markers when a Russian page is compared."""
+    if not drop_edit:
+        return [k for k, _ in page.events]
+    return [("start", k[1], tuple(x for x in k[2] if x[0] != "data-edit")) if k[0] == "start" else k for k, _ in page.events]
+
+
+def run(pair=PAIRS[0], other="en"):
+    """Returns (problems, lv page, translated page, aligned) for one pair. Slots are compared only when the skeletons match."""
+    names = {"lv": pair["lv"], other: pair[other]}
+    lv, tr = load("lv", names["lv"]), load(other, names[other])
+    if lv is None or tr is None:
+        return ["parity: site/%s missing" % (names["lv"] if lv is None else names[other])], lv, tr, False
+    hreflang = {"lv": pair["url"]["lv"], "en": pair["url"]["en"], "ru": pair["url"]["ru"], "x-default": pair["url"]["lv"]}
     problems = []
-    for p in (lv, en):
+    for p in (lv, tr):
         name = names[p.lang]
         if p.found.get("lang") != p.lang:
             problems.append('parity: %s has <html lang="%s">, wants "%s"' % (name, p.found.get("lang"), p.lang))
@@ -285,7 +306,10 @@ def run(pair=PAIRS[0]):
         if p.found.get("valoda") != want:
             problems.append('parity: %s hidden valoda field is "%s", wants "%s"' % (name, p.found.get("valoda"), want))
 
-    a, b = [k for k, _ in lv.events], [k for k, _ in en.events]
+    drop_edit = other == "ru"
+    if drop_edit and any("data-edit" in dict(k[2]) for k, _ in tr.events if k[0] == "start"):
+        problems.append("parity: %s carries data-edit markers; the owner edits only the Latvian and English pages" % names[other])
+    a, b = skeleton(lv, drop_edit), skeleton(tr, drop_edit)
     if a != b:
         sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
         shown = 0
@@ -293,38 +317,40 @@ def run(pair=PAIRS[0]):
             if op == "equal":
                 continue
             li = lv.events[min(i1, len(a) - 1)][1]
-            lj = en.events[min(j1, len(b) - 1)][1]
-            problems.append("parity: %s at %s:%s / %s:%s\n      lv: %s\n      en: %s"
-                            % (op, names["lv"], li, names["en"], lj, show(a[i1:i2]), show(b[j1:j2])))
+            lj = tr.events[min(j1, len(b) - 1)][1]
+            problems.append("parity: %s at %s:%s / %s:%s\n      lv: %s\n      %s: %s"
+                            % (op, names["lv"], li, names[other], lj, show(a[i1:i2]), other, show(b[j1:j2])))
             shown += 1
             if shown == 8:
                 problems.append("parity: more differences not shown")
                 break
-        return problems, lv, en, False
+        return problems, lv, tr, False
 
-    if len(lv.slots) != len(en.slots):
+    if len(lv.slots) != len(tr.slots):
         problems.append("parity: %d word slots on %s, %d on %s (a WhatsApp link with and without its message?)"
-                        % (len(lv.slots), names["lv"], len(en.slots), names["en"]))
-        return problems, lv, en, False
-    for s, t in zip(lv.slots, en.slots):
+                        % (len(lv.slots), names["lv"], len(tr.slots), names[other]))
+        return problems, lv, tr, False
+    neutral = NEUTRAL | (NEUTRAL_RU if other == "ru" else set())
+    for s, t in zip(lv.slots, tr.slots):
         if numbers(s["text"]) != numbers(t["text"]):
             problems.append("parity: numbers differ at %s:%s / %s:%s (%s): %s against %s"
-                            % (names["lv"], s["line"], names["en"], t["line"], s["kind"], numbers(s["text"]),
+                            % (names["lv"], s["line"], names[other], t["line"], s["kind"], numbers(s["text"]),
                                numbers(t["text"])))
         for word in re.findall(r"\w+", t["scan"]):
             if LV_LETTERS.search(word) and word.lower() not in ALLOWED_LV_WORDS:
-                problems.append('parity: Latvian word "%s" on the English page, %s:%s (%s): %s'
-                                % (word, names["en"], t["line"], t["kind"], t["text"][:90]))
-        if s["text"] == t["text"] and s["text"] not in NEUTRAL:
+                problems.append('parity: Latvian word "%s" on the %s page, %s:%s (%s): %s'
+                                % (word, other, names[other], t["line"], t["kind"], t["text"][:90]))
+        if s["text"] == t["text"] and s["text"] not in neutral:
             problems.append('parity: untranslated at %s:%s (%s): "%s" (if it is the same in both languages '
-                            'on purpose, add it to NEUTRAL)' % (names["en"], t["line"], t["kind"], t["text"][:90]))
-    return problems, lv, en, True
+                            'on purpose, add it to NEUTRAL)' % (names[other], t["line"], t["kind"], t["text"][:90]))
+    return problems, lv, tr, True
 
 
 def check():
     problems = []
     for pair in PAIRS:
-        problems += run(pair)[0]
+        for other in ("en", "ru"):
+            problems += run(pair, other)[0]
     return problems + js_problems()
 
 
@@ -338,7 +364,7 @@ def write_sheet(path, lv, en):
         rows.append('<tr%s><td class="n">%d</td><td class="k">%s</td><td lang="lv">%s</td><td lang="en">%s</td></tr>'
                     % (cls, n, html.escape(s["kind"]), html.escape(s["text"]), html.escape(t["text"])))
     js = io.open(os.path.join(SITE, "js", "site.js"), encoding="utf-8").read()
-    sets = dict(re.findall(r"^\s*(lv|en):\s*\{([^}]*)\}", js, re.M))
+    sets = dict(re.findall(r"^\s*(lv|en|ru):\s*\{([^}]*)\}", js, re.M))
     pairs = {lang: dict(re.findall(r"(\w+)\s*:\s*'([^']*)'", body)) for lang, body in sets.items()}
     if pairs:
         rows.append('<tr class="sec"><th colspan="4">js/site.js (strings the script writes)</th></tr>')
@@ -380,11 +406,78 @@ prefilled text.</p>
     io.open(path, "w", encoding="utf-8").write(doc)
 
 
+def write_ru_sheet(path):
+    """Every Latvian text of all three pages beside its Russian, for a native reader: page order, one row per text."""
+    rows, n, seen = [], 0, set()
+    js = io.open(os.path.join(SITE, "js", "site.js"), encoding="utf-8").read()
+    for pair, title in zip(PAIRS, ("Home page", "Privacy policy", "Cookie policy")):
+        _, lv, ru, aligned = run(pair, "ru")
+        if not aligned:
+            return False
+        rows.append('<tr class="page"><th colspan="4">%s</th></tr>' % title)
+        last = None
+        for s, t in zip(lv.slots, ru.slots):
+            if s["text"] == t["text"] or (s["text"], t["text"]) in seen:
+                continue   # names, numbers and the phone are the same in both; a text repeated later is read once
+            seen.add((s["text"], t["text"]))
+            if s["where"] != last:
+                last = s["where"]
+                rows.append('<tr class="sec"><th colspan="4">%s</th></tr>' % html.escape(last))
+            n += 1
+            rows.append('<tr><td class="n">%d</td><td class="k">%s</td><td lang="lv">%s</td><td lang="ru">%s</td></tr>'
+                        % (n, html.escape(s["kind"]), html.escape(s["text"]), html.escape(t["text"])))
+    sets = dict(re.findall(r"^\s*(lv|en|ru):\s*\{([^}]*)\}", js, re.M))
+    pairs = {lang: dict(re.findall(r"(\w+)\s*:\s*'([^']*)'", body)) for lang, body in sets.items()}
+    rows.append('<tr class="page"><th colspan="4">Words the script writes</th></tr>')
+    for key in pairs["lv"]:
+        if pairs["lv"][key] != pairs["ru"].get(key):
+            n += 1
+            rows.append('<tr><td class="n">%d</td><td class="k">%s</td><td lang="lv">%s</td><td lang="ru">%s</td></tr>'
+                        % (n, html.escape(key), html.escape(pairs["lv"][key]), html.escape(pairs["ru"].get(key, ""))))
+    doc = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K&#257;rumnieki LV | RU review sheet</title>
+<style>
+body { margin: 24px; font: 15px/1.45 system-ui, 'Segoe UI', Roboto, Arial, sans-serif; color: #27231e; background: #f4eee3; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+p.meta { margin: 0 0 16px; color: #5a5444; max-width: 70em; }
+table { border-collapse: collapse; width: 100%%; background: #fff; }
+td, th { border-bottom: 1px solid #e4d9c6; padding: 6px 10px; vertical-align: top; text-align: left; }
+td[lang] { width: 44%%; }
+td.n { width: 3em; color: #8a8270; font-variant-numeric: tabular-nums; }
+td.k { width: 8em; color: #5a5444; font-size: 13px; }
+tr.page th { background: #27231e; color: #fcead1; font-size: 17px; font-weight: 600; }
+tr.sec th { background: #e4d9c6; color: #27231e; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>K&#257;rumnieki: every Latvian text beside its Russian, for a native reader</h1>
+<p class="meta">Generated by tools/parity.py from the Latvian and Russian pages, %s. %d texts in page order; a text
+repeated later on the page is listed once. The Latvian policies are the binding version. Kinds: text is visible text,
+alt is the image description, data-caption opens with a gallery photo, aria-label is read out by screen readers,
+whatsapp message is the prefilled text.</p>
+<table>
+%s
+</table>
+</body>
+</html>
+""" % (datetime.now().strftime("%%Y-%%m-%%d %%H:%%M"), n, "\n".join(rows))
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    io.open(path, "w", encoding="utf-8").write(doc)
+    return True
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
     problems, lv, en, aligned = run()
     problems = check()
+    if "--sheet-ru" in args:
+        out = args[args.index("--sheet-ru") + 1]
+        print(("sheet written: %s" % out) if write_ru_sheet(out) else "sheet NOT written: the pages do not line up yet")
     if "--sheet" in args:
         out = args[args.index("--sheet") + 1]
         if aligned:
@@ -397,8 +490,8 @@ def main():
         for p in problems:
             print("  - " + p)
         sys.exit(1)
-    print("parity clean: %d page pairs; on the home pages %d tags and %d word slots line up, numbers match, no Latvian "
-          "left on the English page" % (len(PAIRS), sum(1 for k, _ in lv.events if k[0] == "start"), len(lv.slots)))
+    print("parity clean: %d pages in three languages; on the home pages %d tags and %d word slots line up, numbers match, "
+          "no Latvian left on the English and Russian pages" % (len(PAIRS), sum(1 for k, _ in lv.events if k[0] == "start"), len(lv.slots)))
 
 
 if __name__ == "__main__":

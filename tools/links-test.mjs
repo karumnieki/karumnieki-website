@@ -25,7 +25,7 @@ const PAGES = { lv: LV, en: LV + 'en/' };
 const outdir = path.resolve(outdirArg);
 fs.mkdirSync(outdir, { recursive: true });
 const PHONE = '+37129338444', MAIL = 'karumnieki@gmail.com', LAT = '57.1276772', LNG = '24.8535513';
-const PREFILL = { lv: 'Labdien!', en: 'Hello!' };
+const PREFILL = { lv: 'Labdien!', en: 'Hello!', ru: 'Здравствуйте!' };
 
 const failures = [];
 const fail = (why) => { failures.push(why); console.log('  FAIL ' + why); };
@@ -71,7 +71,7 @@ async function visit(url) {
 let shot = 0;
 const snap = async (name) => { await page.screenshot({ path: path.join(outdir, (++shot) + '-' + name + '.png') }); };
 
-for (const lang of ['lv', 'en']) {
+for (const lang of ['lv', 'en', 'ru']) {
   console.log('== ' + lang);
   const { links, iframes, reviews, ratings } = found[lang];
   const tels = links.filter(h => h.startsWith('tel:'));
@@ -89,10 +89,10 @@ for (const lang of ['lv', 'en']) {
       else ok(lang + ': WhatsApp share carries the map link');
     } else fail(lang + ': unexpected wa.me link ' + href);
   }
-  if (lang === 'en') {
-    // the external links are the same on both pages (parity.py holds that), so they are opened once, from lv
-    const same = JSON.stringify(found.en.links.filter(h => !/^https:\/\/wa\.me\//.test(h))) === JSON.stringify(found.lv.links.filter(h => !/^https:\/\/wa\.me\//.test(h)));
-    if (!same) fail('en: the outbound links differ from the Latvian page'); else ok('en: outbound links identical to the Latvian page');
+  if (lang !== 'lv') {
+    // the external links are the same on every page (parity.py holds that), so they are opened once, from lv
+    const same = JSON.stringify(found[lang].links.filter(h => !/^https:\/\/wa\.me\//.test(h))) === JSON.stringify(found.lv.links.filter(h => !/^https:\/\/wa\.me\//.test(h)));
+    if (!same) fail(lang + ': the outbound links differ from the Latvian page'); else ok(lang + ': outbound links identical to the Latvian page');
     continue;
   }
   const opened = new Set();

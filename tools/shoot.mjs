@@ -22,7 +22,7 @@ const waitAttrFlag = flags.find(a => a.startsWith('--wait-attr='));
 const waitAttr = waitAttrFlag ? waitAttrFlag.split('=')[1] : null;
 const HEIGHTS = { 390: 844, 768: 1024, 1440: 900, 1920: 1080 };
 // the English page is shot as a British visitor sees it: the date fields follow the browser's locale
-const locale = /\/en\//.test(url) ? 'en-GB' : 'lv-LV';
+const locale = /\/en\//.test(url) ? 'en-GB' : /\/ru\//.test(url) ? 'ru-RU' : 'lv-LV';
 
 const CHECKS = () => {
   const de = document.documentElement;

@@ -8,12 +8,12 @@
 What changes against site/ (HANDOVER section 6):
 - every comment out of the HTML, CSS and JS: on a live page they are public and carry working notes. The JS is read token by token (strings and regular expressions are left alone),
   the CSS and HTML have no comment markers inside strings (checked below);
-- the robots noindex meta out of all six pages;
-- the thank-you dialog's preview line (<p class="form-note">, "the form does not send yet") out of both home pages;
-- the data-edit markers (which texts the owner may change, tools/editable.json) out of both home pages, so the live
+- the robots noindex meta out of all nine pages;
+- the thank-you dialog's preview line (<p class="form-note">, "the form does not send yet") out of the home pages;
+- the data-edit markers (which texts the owner may change, tools/editable.json) out of the Latvian and English home pages, so the live
   HTML is the same with or without them;
 - og:image made absolute and og:url added (the page's canonical), which WhatsApp and Facebook previews need;
-- robots.txt and sitemap.xml (six pages, hreflang pairs) at the site root;
+- robots.txt and sitemap.xml (nine pages, hreflang sets) at the site root;
 - .htaccess (nano.lv runs Apache): http and www go to https://karumnieki.lv with a 301, /phone/ (the old site's phone
   copy) goes home, /.well-known/ is left alone for AutoSSL;
 - site.js: FORM_ENDPOINT, TURNSTILE_SITEKEY and REVIEWS_ENDPOINT from LIVE below (all three public values);
@@ -42,8 +42,9 @@ LIVE = {
 }
 # the files nano.lv caches for 30 days; their links get ?v=<hash>
 ASSETS = ("css/site.css", "css/fonts.css", "js/site.js")
-# the six pages and their twins (sitemap hreflang), as served live
-PAGES = [("", "en/"), ("privatuma-politika/", "en/privacy-policy/"), ("sikdatnu-politika/", "en/cookie-policy/")]
+# the nine pages, each with its twins (sitemap hreflang), as served live
+PAGES = [("", "en/", "ru/"), ("privatuma-politika/", "en/privacy-policy/", "ru/politika-konfidencialnosti/"),
+         ("sikdatnu-politika/", "en/cookie-policy/", "ru/politika-cookie/")]
 # One address for the whole site. Two rules, not one with [OR]: if TLS ends in front of Apache, HTTPS reads off, so
 # X-Forwarded-Proto counts as https too (otherwise a redirect loop). /.well-known/ stays reachable over http.
 HTACCESS = r"""RewriteEngine On
@@ -182,13 +183,14 @@ def build_js(src: str, test: bool) -> str:
 def sitemap() -> str:
     today = dt.date.today().isoformat()
     rows = []
-    for lv, en in PAGES:
-        for loc in (lv, en):
+    for lv, en, ru in PAGES:
+        for loc in (lv, en, ru):
             rows.append(f"""  <url>
     <loc>{SITE}{loc}</loc>
     <lastmod>{today}</lastmod>
     <xhtml:link rel="alternate" hreflang="lv" href="{SITE}{lv}"/>
     <xhtml:link rel="alternate" hreflang="en" href="{SITE}{en}"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="{SITE}{ru}"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{SITE}{lv}"/>
   </url>""")
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'

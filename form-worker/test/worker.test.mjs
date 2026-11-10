@@ -146,6 +146,13 @@ test('both channels: the owner gets every field by e-mail (reply goes to the gue
   for (const p of params) assert.ok(p && !/\n/.test(p), 'a WhatsApp variable is one non-empty line');
 });
 
+test('Russian page: the owner is told to answer in Russian', async () => {
+  const calls = fakeFetch();
+  await worker.fetch(post({ ...GOOD, epasts: '', valoda: 'ru' }), ENV);
+  const mail = JSON.parse(calls.find(c => c.url.includes('brevo')).init.body);
+  assert.ok(mail.textContent.includes('Valoda: krievu (atbildiet krieviski)'));
+});
+
 test('no e-mail typed: no reply-to; English page: the owner is told to answer in English', async () => {
   const calls = fakeFetch();
   await worker.fetch(post({ ...GOOD, epasts: '', valoda: 'en' }), ENV);

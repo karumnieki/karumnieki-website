@@ -21,7 +21,7 @@ const LIMIT = 0.05;
 
 const browser = await chromium.launch({ headless: true, args: ['--font-render-hinting=none'] });
 const results = [];
-for (const [lang, url] of [['lv', LV], ['en', LV + 'en/']]) {
+for (const [lang, url] of [['lv', LV], ['en', LV + 'en/'], ['ru', LV + 'ru/']]) {
   for (const w of WIDTHS) {
     const ctx = await browser.newContext({ viewport: { width: w, height: w < 768 ? 800 : 900 }, deviceScaleFactor: w < 768 ? 2 : 1, isMobile: w < 768, hasTouch: w < 768 });
     await answered(ctx);
@@ -47,7 +47,7 @@ for (const [lang, url] of [['lv', LV], ['en', LV + 'en/']]) {
   }
 }
 await browser.close();
-for (const lang of ['lv', 'en']) console.log(lang + ': ' + results.filter(r => r.lang === lang).map(r => r.w + '=' + r.v).join(' '));
+for (const lang of ['lv', 'en', 'ru']) console.log(lang + ': ' + results.filter(r => r.lang === lang).map(r => r.w + '=' + r.v).join(' '));
 const worst = results.reduce((a, b) => (b.v > a.v ? b : a));
 const bad = results.filter(r => r.v > LIMIT);
 console.log(bad.length ? `FAIL: ${bad.map(r => r.lang + ' ' + r.w + 'px ' + r.v).join(', ')} over ${LIMIT}` : `PASS: worst swap shift ${worst.v} (${worst.lang} ${worst.w}px), limit ${LIMIT}${noFallback ? ' (fallback faces stripped)' : ''}`);

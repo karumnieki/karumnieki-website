@@ -5,7 +5,7 @@
 //    and parity.py (the English page must match the Latvian one tag for tag, image for image, link for link).
 //    check-edit tests: tools/test_check_edit.py, every rule of tools/check_edit.py refusing its bad change.
 // 2. Starts tools/serve.py on its own port (8478, so a preview you keep open on 8477 is left alone).
-// 3. The browser checks, each on the Latvian page /site/ and the English page /site/en/:
+// 3. The browser checks, each on the Latvian page /site/, the English page /site/en/ and the Russian page /site/ru/:
 //    shoot       screenshots at 390, 768, 1024 and 1440; fails on sideways scroll, console errors, 4xx/5xx
 //                responses, failed local requests (a cancelled one is normal and ignored), elements running off
 //                screen, the phone link or the hero
@@ -40,6 +40,7 @@ const buildRoot = (args.find(a => a.startsWith('--root=')) || '').slice(7);
 const port = Number((args.find(a => a.startsWith('--port=')) || '--port=8478').slice(7));
 const LV = `http://localhost:${port}/site/`;
 const EN = LV + 'en/';
+const RU = LV + 'ru/';
 fs.mkdirSync(OUT, { recursive: true });
 
 // python3 on a Mac or Linux, python on Windows; PYTHON=... overrides
@@ -107,7 +108,7 @@ for (let i = 0; i < 50 && !up; i++) {
 if (!up) { console.error(`gate: serve.py did not answer on ${LV}`); stop(); process.exit(2); }
 
 // 3. the browser checks
-for (const [lang, url] of [['lv', LV], ['en', EN]]) {
+for (const [lang, url] of [['lv', LV], ['en', EN], ['ru', RU]]) {
   const dir = path.join(OUT, 'shoot-' + lang);
   run(`shoot ${lang}`, 'node', ['tools/shoot.mjs', url, dir, lang, '390,768,1024,1440'], judgeShoot(dir, lang));
   for (const w of ['1440', '390']) run(`lb-test ${lang} ${w}`, 'node', ['tools/lb-test.mjs', url, path.join(OUT, `lb-${lang}-${w}`), w]);
@@ -117,11 +118,11 @@ for (const [lang, url] of [['lv', LV], ['en', EN]]) {
   run(`reviews-test ${lang}`, 'node', ['tools/reviews-test.mjs', url]);
   run(`consent-test ${lang}`, 'node', ['tools/consent-test.mjs', url]);
 }
-run('lang-test lv+en', 'node', ['tools/lang-test.mjs', LV, path.join(OUT, 'lang')]);
-run('font-swap lv+en', 'node', ['tools/font-swap.mjs', LV]);
+run('lang-test lv+en+ru', 'node', ['tools/lang-test.mjs', LV, path.join(OUT, 'lang')]);
+run('font-swap lv+en+ru', 'node', ['tools/font-swap.mjs', LV]);
 if (online) run('links-test lv+en', 'node', ['tools/links-test.mjs', LV, path.join(OUT, 'links')]);
 if (perf) {
-  for (const [lang, url] of [['lv', LV], ['en', EN]]) {
+  for (const [lang, url] of [['lv', LV], ['en', EN], ['ru', RU]]) {
     const r = spawnSync('node', ['tools/perf.mjs', url, path.join(OUT, 'perf-' + lang), 'mobile,desktop', '--all'], { cwd: ROOT, encoding: 'utf8' });
     console.log(`REPORT  Lighthouse ${lang}\n` + tail(r.stdout || r.stderr || '', 12).map(l => '        ' + l).join('\n'));
   }

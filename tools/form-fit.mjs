@@ -138,7 +138,7 @@ const ENDPOINT = 'https://form.test/send';
   await fillAll(); await page.click('.btn-submit'); await page.waitForTimeout(250);
   let v = await view();
   if (!v.disabled) failures.push('send: Nosutit is not disabled while sending');
-  if (v.btn === 'Nosūtīt' || v.btn === 'Send') failures.push('send: the button does not say it is sending');
+  if (v.btn === 'Nosūtīt' || v.btn === 'Send' || v.btn === 'Отправить') failures.push('send: the button does not say it is sending');
   await page.waitForTimeout(900);
   v = await view();
   if (!v.open) failures.push('send: a delivered enquiry did not open the thank-you');
@@ -188,7 +188,10 @@ const ENDPOINT = 'https://form.test/send';
   const to = page.locator('#f-to');
   const late = '2027-07-15';
   const early = '2026-10-12';
-  const dateMessage = lang === 'en' ? 'The end date cannot be before the start date.' : 'Beigu datums nevar būt agrāks par sākuma datumu.';
+  const dateMessage = {
+    en: 'The end date cannot be before the start date.',
+    ru: 'Дата окончания не может быть раньше даты начала.',
+  }[lang] || 'Beigu datums nevar būt agrāks par sākuma datumu.';
   const submitIdle = () => page.waitForFunction(() => !document.querySelector('.btn-submit').disabled);
   const checkDateError = async (caseName, start, end) => {
     const date = await to.evaluate(el => ({

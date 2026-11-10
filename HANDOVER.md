@@ -9,8 +9,8 @@ Siguldas pagasts), live at https://karumnieki.lv/ since 2026-10-15. It has one j
 write on WhatsApp, or send an enquiry. There is no booking calendar and there are no prices, on purpose (the owner's
 decisions).
 
-One page with 11 sections, in Latvian at `site/` and in English at `site/en/`, plus a privacy policy and a cookie
-policy in both languages. Plain HTML, CSS and one small script: no framework, no server code. Fonts and photos are
+One page with 11 sections, in Latvian at `site/`, in English at `site/en/` and in Russian at `site/ru/`, plus a privacy
+policy and a cookie policy in each language. Plain HTML, CSS and one small script: no framework, no server code. Fonts and photos are
 self-hosted inside `site/`. The live files are built from `site/` by `tools/build.py` (section 4).
 
 ## 2. Run it and test it
@@ -149,15 +149,24 @@ Facebook show different rating numbers than the page).
 - Every photo has smaller copies, and each `sizes` is the width it is actually drawn at.
 - The English is British English; quoted reviews are marked as translated.
 
-## 6. Keeping the two languages in step
+## 6. Keeping the languages in step
+
+- **The Russian pages** (`site/ru/`, `site/ru/politika-konfidencialnosti/`, `site/ru/politika-cookie/`) are the same HTML
+  with different words; `parity.py` checks them as a third language and `python3 tools/parity.py --sheet-ru out.html`
+  writes every text beside its Latvian for a native reader. They carry no `data-edit` markers, so the owner's edits do
+  not reach them: after a change to the Latvian text, update the Russian by hand. They have no review feed of their
+  own (the nightly job fills `lv` and `en`), so they keep their three translated quotes. The Russian policies say the
+  Latvian text is binding. Cyrillic font files load only on these pages (`unicode-range`).
+- **Before the Russian pages go live:** deploy the form Worker with them, or enquiries from them arrive marked as
+  Latvian (the deployed Worker reads `valoda: ru` as `lv`).
 - Make every change in `site/index.html` and `site/en/index.html` in the same edit, then `npm test`. The same goes for
   the policy pages and their English twins: `parity.py` checks all three pairs (`PAIRS`), and reads a link from an
   English page to an English page as its Latvian twin's (`TWIN`).
 - `tools/parity.py` (run by `lint.py`) fails when the pages differ in tags, ids, classes, images, links, crops, tile
   order or numbers, when the English page has Latvian letters or untranslated text, or when the `STRINGS` keys in
   `site.js` differ. `python3 tools/parity.py --sheet out/pairs.html` writes every text pair side by side.
-- Strings the script writes are in `STRINGS` at the top of `site/js/site.js`. Both pages carry the hreflang trio
-  (lv, en, x-default = the Latvian root) and a self canonical.
+- Strings the script writes are in `STRINGS` at the top of `site/js/site.js`. Every page carries the hreflang set
+  (lv, en, ru, x-default = the Latvian root) and a self canonical.
 
 ## 7. Texts the owner may edit
 

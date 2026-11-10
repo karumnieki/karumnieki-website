@@ -20,7 +20,7 @@ const width = Number(widthArg);
 const browser = await chromium.launch({ headless: true, args: ['--font-render-hinting=none'] });
 const ctx = await browser.newContext({
   viewport: { width, height: width < 768 ? 844 : 900 },
-  deviceScaleFactor: 1, isMobile: width < 768, hasTouch: width < 768, locale: /\/en\//.test(url) ? 'en-GB' : 'lv-LV',
+  deviceScaleFactor: 1, isMobile: width < 768, hasTouch: width < 768, locale: /\/en\//.test(url) ? 'en-GB' : /\/ru\//.test(url) ? 'ru-RU' : 'lv-LV',
 });
 await answered(ctx);
 const page = await ctx.newPage();

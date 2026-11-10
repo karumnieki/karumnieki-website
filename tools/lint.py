@@ -1,8 +1,8 @@
 """lint.py: the site rules that a script can check, run on site/ after every change.
 
-Checks: no U+2013 or U+2014 anywhere in site/ text files; <html lang="lv"> on index.html and <html lang="en"> on
-en/index.html (and the same on the four policy pages since 2026-10-04); on every page every <img> has alt, width, height and a src that exists, every srcset candidate exists,
-no image URL leaves the origin; the words "elektrisk" (Latvian page), "electric" (English page), "EUR" and the euro
+Checks: no U+2013 or U+2014 anywhere in site/ text files; <html lang="lv"> on index.html, <html lang="en"> on
+en/index.html and <html lang="ru"> on ru/index.html (and the same on the six policy pages); on every page every <img> has alt, width, height and a src that exists, every srcset candidate exists,
+no image URL leaves the origin; the words "elektrisk" (Latvian page), "electric" (English page), "электрич" (Russian page), "EUR" and the euro
 sign are absent; Lora is used only in CSS rules whose selector contains .bear. Then tools/parity.py: the two pages
 must be the same HTML with different words; and check_edit.lint_problems: every data-edit marker has its row in
 tools/editable.json and the reverse.
@@ -38,7 +38,10 @@ PAGES = (("index.html", "lv", "", "elektrisk"), ("en/index.html", "en", "en", "e
          ("privatuma-politika/index.html", "lv", "privatuma-politika", "elektrisk"),
          ("sikdatnu-politika/index.html", "lv", "sikdatnu-politika", "elektrisk"),
          ("en/privacy-policy/index.html", "en", "en/privacy-policy", "electric"),
-         ("en/cookie-policy/index.html", "en", "en/cookie-policy", "electric"))
+         ("en/cookie-policy/index.html", "en", "en/cookie-policy", "electric"),
+         ("ru/index.html", "ru", "ru", "электрич"),
+         ("ru/politika-konfidencialnosti/index.html", "ru", "ru/politika-konfidencialnosti", "электрич"),
+         ("ru/politika-cookie/index.html", "ru", "ru/politika-cookie", "электрич"))
 img_counts = {}
 for name, lang, folder, electric in PAGES:
     path = os.path.join(SITE, name.replace("/", os.sep))

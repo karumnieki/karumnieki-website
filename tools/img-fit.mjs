@@ -31,7 +31,7 @@ const PROFILES = profArg ? profArg.slice(11).split(',').map(s => { const [w, h, 
 
 const browser = await chromium.launch({ headless: true, args: ['--font-render-hinting=none'] });
 const out = {};
-for (const [lang, url] of [['lv', LV], ['en', LV + 'en/']]) {
+for (const [lang, url] of [['lv', LV], ['en', LV + 'en/'], ['ru', LV + 'ru/']]) {
   for (const p of PROFILES) {
     const ctx = await browser.newContext({ viewport: { width: p.w, height: p.h }, deviceScaleFactor: p.dpr, isMobile: p.w < 768, hasTouch: p.w < 768 });
     const page = await ctx.newPage();

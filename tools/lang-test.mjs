@@ -1,10 +1,11 @@
-// lang-test.mjs: the LV | EN switch and the header on both pages.
+// lang-test.mjs: the LV | EN | RU switch and the header on all three pages.
 // Usage: node lang-test.mjs <lvUrl> <outdir>      e.g. node lang-test.mjs http://localhost:8477/site/ out/lang
-// The English page is <lvUrl>en/. Checks, on both pages:
-//   head     html lang, the self canonical and the hreflang trio as served;
+// The English page is <lvUrl>en/, the Russian <lvUrl>ru/. Checks, on all three:
+//   head     html lang, the self canonical and the hreflang set as served; only the Russian page fetches Cyrillic
+//            web fonts, and it fetches and can draw both typefaces the pages use (Playfair Display, Source Sans 3);
 //   header   at 320 to 1440: the logo keeps its proportions, nothing in the header overlaps or leaves the screen, the
 //            menu links stay on one line where they show, no sideways scroll, and the switch shows as specified
-//            (none below 360, the other language alone from 360 to 899, the LV | EN pair from 900);
+//            (none below 360, the other two languages from 360 to 899, LV | EN | RU from 900);
 //   switch   at 360, 390, 1024 and 1440: from the top the switch opens the other page at its top; from inside each
 //            section it opens the other page at that section (the landing is compared with where the browser itself
 //            puts the section), and back again; below 1280 once more through the menu; the page you are on does
@@ -24,27 +25,30 @@ const [lvArg, outdirArg] = process.argv.slice(2);
 if (!lvArg || !outdirArg) { console.error('usage: node lang-test.mjs <lvUrl> <outdir>'); process.exit(2); }
 const LV = lvArg.endsWith('/') ? lvArg : lvArg + '/';
 const EN = LV + 'en/';
+const RU = LV + 'ru/';
 const outdir = path.resolve(outdirArg);
 fs.mkdirSync(outdir, { recursive: true });
 
 const SECTIONS = ['par-mums', 'svinibas', 'naksnosana', 'pirts', 'teritorija', 'galerija', 'atsauksmes', 'ka-noklut', 'pieprasijums', 'kontakti'];
 const HEADER_WIDTHS = [320, 360, 375, 390, 412, 480, 768, 900, 1024, 1280, 1440];
 const SWITCH_WIDTHS = [360, 390, 1024, 1440];
-const CANONICAL = { lv: 'https://karumnieki.lv/', en: 'https://karumnieki.lv/en/' };
-const HREFLANG = { lv: 'https://karumnieki.lv/', en: 'https://karumnieki.lv/en/', 'x-default': 'https://karumnieki.lv/' };
+const CANONICAL = { lv: 'https://karumnieki.lv/', en: 'https://karumnieki.lv/en/', ru: 'https://karumnieki.lv/ru/' };
+const HREFLANG = { lv: 'https://karumnieki.lv/', en: 'https://karumnieki.lv/en/', ru: 'https://karumnieki.lv/ru/', 'x-default': 'https://karumnieki.lv/' };
 
 const failures = [];
 const fail = (why) => { failures.push(why); console.log('  FAIL ' + why); };
 const report = { head: {}, header: {}, switch: {} };
-const pages = [['lv', LV], ['en', EN]];
-const other = { lv: 'en', en: 'lv' };
-const base = { lv: LV, en: EN };
+const pages = [['lv', LV], ['en', EN], ['ru', RU]];
+const others = { lv: ['en', 'ru'], en: ['lv', 'ru'], ru: ['lv', 'en'] };
+// the walk through the switch goes round the three languages
+const next = { lv: 'en', en: 'ru', ru: 'lv' };
+const base = { lv: LV, en: EN, ru: RU };
 
 const browser = await chromium.launch({ headless: true, args: ['--font-render-hinting=none'] });
 const newPage = async (w, lang) => {
   const ctx = await browser.newContext({
     viewport: { width: w, height: w < 768 ? 844 : 900 }, deviceScaleFactor: 1,
-    isMobile: w < 768, hasTouch: w < 768, locale: lang === 'en' ? 'en-GB' : 'lv-LV',
+    isMobile: w < 768, hasTouch: w < 768, locale: { en: 'en-GB', ru: 'ru-RU' }[lang] || 'lv-LV',
   });
   await answered(ctx);
   const page = await ctx.newPage();
@@ -71,7 +75,19 @@ const settle = async (page) => {
 // 1. head, as served
 for (const [lang, url] of pages) {
   const { ctx, page } = await newPage(1440, lang);
+  const fontFiles = [];
+  page.on('request', r => { if (/\.woff2/.test(r.url())) fontFiles.push(r.url().split('/').pop().split('?')[0]); });
   await page.goto(url, { waitUntil: 'load' });
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await page.waitForTimeout(300);
+  const cyrillic = fontFiles.filter(f => f.includes('-cyrillic'));
+  if (lang !== 'ru' && cyrillic.length) fail(`${lang}: fetched Cyrillic fonts ${cyrillic.join(', ')}`);
+  if (lang === 'ru') {
+    for (const face of ['playfair-display-500', 'source-sans-3-400']) if (!cyrillic.some(f => f.startsWith(face))) fail(`ru: no Cyrillic file fetched for ${face}`);
+    const drawn = await page.evaluate(() => ['500 40px "Playfair Display"', '400 18px "Source Sans 3"'].map(f => document.fonts.check(f, 'Гостевой дом')));
+    if (drawn.includes(false)) fail(`ru: a typeface cannot draw Cyrillic: ${JSON.stringify(drawn)}`);
+  }
+  console.log(`fonts ${lang}: ${fontFiles.length} files, ${cyrillic.length} Cyrillic`);
   const h = await page.evaluate(() => ({
     lang: document.documentElement.lang,
     canonical: (document.querySelector('link[rel=canonical]') || {}).href || null,
@@ -138,7 +154,7 @@ for (const [lang, url] of pages) {
     if (r.tallestNavLink !== null && w >= 1280 && r.tallestNavLink > 40) fail(`${where}: a menu link wraps (${r.tallestNavLink}px tall)`);
     if (r.hScroll) fail(`${where}: sideways scroll`);
     if (r.btnOverflow.length) fail(`${lang} ${w}px page: button label past its border: ${r.btnOverflow.join(', ')}`);
-    const want = w < 360 ? [] : w < 900 ? [other[lang]] : ['lv' + (lang === 'lv' ? '*' : ''), 'en' + (lang === 'en' ? '*' : '')];
+    const want = w < 360 ? [] : w < 900 ? others[lang] : ['lv', 'en', 'ru'].map(l => l + (l === lang ? '*' : ''));
     if (JSON.stringify(r.switchVisible) !== JSON.stringify(want)) fail(`${where}: switch shows ${JSON.stringify(r.switchVisible)}, wants ${JSON.stringify(want)}`);
     await ctx.close();
   }
@@ -163,8 +179,8 @@ const tap = async (page, sel) => {
   if (!box) throw new Error('not on screen: ' + sel);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 };
-const clickSwitch = async (page, lang, via, expectUrl) => {
-  const sel = via === 'menu' ? '.nav-extra .lang-switch a:not([aria-current])' : '.header-inner > .lang-switch a:not([aria-current])';
+const clickSwitch = async (page, to, via, expectUrl) => {
+  const sel = (via === 'menu' ? '.nav-extra' : '.header-inner >') + ` .lang-switch a[hreflang="${to}"]`;
   if (via === 'menu') { await tap(page, '.nav-toggle'); await page.waitForTimeout(250); }
   await Promise.all([page.waitForURL(u => u.href === expectUrl, { timeout: 15000 }), tap(page, sel)]);
   await settle(page);
@@ -177,21 +193,21 @@ for (const w of SWITCH_WIDTHS) {
   await settle(page);
   let lang = 'lv';
   // from the top: the other page at its top
-  await clickSwitch(page, lang, 'header', base[other[lang]]);
-  lang = other[lang];
+  await clickSwitch(page, next[lang], 'header', base[next[lang]]);
+  lang = next[lang];
   const top = await page.evaluate(() => ({ url: location.href, y: Math.round(scrollY) }));
   report.switch[w].push({ from: 'top', ...top });
   if (top.url !== base[lang] || top.y !== 0) fail(`${w}px: from the top the switch gave ${top.url} at ${top.y}`);
   // every section, there and back
   for (const id of SECTIONS) {
-    for (let leg = 0; leg < 2; leg++) {
+    for (let leg = 0; leg < 3; leg++) {
       if (leg === 0) {
         await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: 'start', behavior: 'instant' }), id);
         await page.waitForTimeout(250);
       }
       const from = lang;
-      await clickSwitch(page, from, 'header', base[other[from]] + '#' + id);
-      lang = other[from];
+      await clickSwitch(page, next[from], 'header', base[next[from]] + '#' + id);
+      lang = next[from];
       const r = await page.evaluate(`(${landing(id)})()`);
       const ok = r.hash === '#' + id && Math.abs(r.landed - r.ref) <= 60;
       report.switch[w].push({ id, from, to: lang, ...r, ok });
@@ -203,8 +219,8 @@ for (const w of SWITCH_WIDTHS) {
     await page.evaluate(() => document.getElementById('pirts').scrollIntoView({ block: 'start', behavior: 'instant' }));
     await page.waitForTimeout(250);
     const from = lang;
-    await clickSwitch(page, from, 'menu', base[other[from]] + '#pirts');
-    lang = other[from];
+    await clickSwitch(page, next[from], 'menu', base[next[from]] + '#pirts');
+    lang = next[from];
     const r = await page.evaluate(`(${landing('pirts')})()`);
     const ok = r.hash === '#pirts' && Math.abs(r.landed - r.ref) <= 60;
     report.switch[w].push({ via: 'menu', id: 'pirts', from, to: lang, ...r, ok });
@@ -253,5 +269,5 @@ for (const [lang, url] of pages) {
 await browser.close();
 report.failures = failures;
 fs.writeFileSync(path.join(outdir, 'lang-checks.json'), JSON.stringify(report, null, 2));
-console.log(failures.length ? `FAIL (${failures.length}): ${failures.slice(0, 6).join(' | ')}` : `PASS: head, header at ${HEADER_WIDTHS.length} widths on both pages, the switch both ways at ${SWITCH_WIDTHS.join(', ')} with ${SECTIONS.length} sections each`);
+console.log(failures.length ? `FAIL (${failures.length}): ${failures.slice(0, 6).join(' | ')}` : `PASS: head, fonts, header at ${HEADER_WIDTHS.length} widths on all three pages, the switch round the three languages at ${SWITCH_WIDTHS.join(', ')} with ${SECTIONS.length} sections each`);
 process.exitCode = failures.length ? 1 : 0;

@@ -33,7 +33,7 @@ const browser = await chromium.launch({ headless: true, args: ['--font-render-hi
 const ctx = await browser.newContext({
   viewport: { width, height: width < 768 ? 844 : 900 },
   deviceScaleFactor: width < 1440 ? 2 : 1,
-  isMobile: width < 768, hasTouch: width < 768, locale: /\/en\//.test(url) ? 'en-GB' : 'lv-LV',
+  isMobile: width < 768, hasTouch: width < 768, locale: /\/en\//.test(url) ? 'en-GB' : /\/ru\//.test(url) ? 'ru-RU' : 'lv-LV',
 });
 await answered(ctx);
 const page = await ctx.newPage();
