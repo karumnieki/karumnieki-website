@@ -8,8 +8,8 @@
   /* Every word this script writes, in both languages, picked by <html lang>. The words in the
      page itself live in index.html and en/index.html; tools/parity.py checks that both sets hold the same keys. */
   var STRINGS = {
-    lv: { gallery: 'Galerijas attēls', close: 'Aizvērt', prev: 'Iepriekšējais attēls', next: 'Nākamais attēls', copied: 'Saite nokopēta', map: 'Kārumnieki kartē', sending: 'Sūta…', sendError: 'Neizdevās nosūtīt. Lūdzu, mēģiniet vēlreiz vai zvaniet', reviewOne: 'atsauksme', reviewMany: 'atsauksmes', outOf: 'no 5', readAll: 'Lasīt visu', readLess: 'Rādīt mazāk', googleReview: 'Google atsauksme', byGoogle: 'tulkojis Google', openQ: '„', closeQ: '”', openPhoto: 'Atvērt bildi', guestPhoto: 'Viesa bilde', guestPhotos: 'Viesu bildes', carousel: 'karuselis', slide: 'atsauksme', googleReviews: 'Google atsauksmes', prevReview: 'Iepriekšējā atsauksme', nextReview: 'Nākamā atsauksme' },
-    en: { gallery: 'Gallery image', close: 'Close', prev: 'Previous image', next: 'Next image', copied: 'Link copied', map: 'Kārumnieki on the map', sending: 'Sending…', sendError: 'Sending failed. Please try again or call', reviewOne: 'review', reviewMany: 'reviews', outOf: 'out of 5', readAll: 'Read all', readLess: 'Show less', googleReview: 'Google review', byGoogle: 'translated by Google', openQ: '“', closeQ: '”', openPhoto: 'Open photo', guestPhoto: 'Guest photo', guestPhotos: 'Guests’ photos', carousel: 'carousel', slide: 'review', googleReviews: 'Google reviews', prevReview: 'Previous review', nextReview: 'Next review' }
+    lv: { gallery: 'Galerijas attēls', close: 'Aizvērt', prev: 'Iepriekšējais attēls', next: 'Nākamais attēls', copied: 'Saite nokopēta', map: 'Kārumnieki kartē', sending: 'Sūta…', sendError: 'Neizdevās nosūtīt. Lūdzu, mēģiniet vēlreiz vai zvaniet', dateRangeError: 'Beigu datums nevar būt agrāks par sākuma datumu.', reviewOne: 'atsauksme', reviewMany: 'atsauksmes', outOf: 'no 5', readAll: 'Lasīt visu', readLess: 'Rādīt mazāk', googleReview: 'Google atsauksme', byGoogle: 'tulkojis Google', openQ: '„', closeQ: '”', openPhoto: 'Atvērt bildi', guestPhoto: 'Viesa bilde', guestPhotos: 'Viesu bildes', carousel: 'karuselis', slide: 'atsauksme', googleReviews: 'Google atsauksmes', prevReview: 'Iepriekšējā atsauksme', nextReview: 'Nākamā atsauksme' },
+    en: { gallery: 'Gallery image', close: 'Close', prev: 'Previous image', next: 'Next image', copied: 'Link copied', map: 'Kārumnieki on the map', sending: 'Sending…', sendError: 'Sending failed. Please try again or call', dateRangeError: 'The end date cannot be before the start date.', reviewOne: 'review', reviewMany: 'reviews', outOf: 'out of 5', readAll: 'Read all', readLess: 'Show less', googleReview: 'Google review', byGoogle: 'translated by Google', openQ: '“', closeQ: '”', openPhoto: 'Open photo', guestPhoto: 'Guest photo', guestPhotos: 'Guests’ photos', carousel: 'carousel', slide: 'review', googleReviews: 'Google reviews', prevReview: 'Previous review', nextReview: 'Next review' }
   };
   var T = STRINGS[document.documentElement.lang === 'en' ? 'en' : 'lv'];
 
@@ -424,12 +424,34 @@
   if (form && thanks && typeof HTMLDialogElement === 'function' && HTMLDialogElement.prototype.showModal) {
     var submitBtn = form.querySelector('.btn-submit');
     var errorLine = form.querySelector('.js-form-error');
+    var startDate = form.elements.datums_no;
+    var endDate = form.elements.datums_lidz;
     var startedAt = 0;
     var sending = false;
     var tsWidget = null;
     if (FORM_ENDPOINT) {
       var note = thanks.querySelector('.form-note');
       if (note) { note.parentNode.removeChild(note); }
+    }
+    function syncDateRange() {
+      if (startDate.value) { endDate.min = startDate.value; }
+      else { endDate.removeAttribute('min'); }
+      endDate.setCustomValidity(endDate.validity.rangeUnderflow ? T.dateRangeError : '');
+    }
+    [startDate, endDate].forEach(function (field) {
+      field.addEventListener('input', syncDateRange);
+      field.addEventListener('change', syncDateRange);
+    });
+    syncDateRange();
+    function checkForm() {
+      // Check only the required fields, optional e-mail and date order. A guest count over 45 is still a lead.
+      syncDateRange();
+      var invalid = Array.prototype.filter.call(form.querySelectorAll('[required], input[type=email]'), function (f) { return !f.checkValidity(); })[0];
+      if (!invalid && endDate.validity.rangeUnderflow) { invalid = endDate; }
+      if (!invalid) { return true; }
+      invalid.focus();
+      invalid.reportValidity();
+      return false;
     }
     function loadTurnstile() {
       if (!TURNSTILE_SITEKEY || loadTurnstile.done) { return; }
@@ -496,31 +518,29 @@
       var first = thanks.querySelector('.js-thanks-first');
       if (first) { first.focus(); }
       form.reset();
+      syncDateRange();
       startedAt = 0;
     }
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (sending) { return; }
-      /* Name and phone are required before the thank-you says a quote is coming, and an e-mail address, which is
-         optional (most guests are answered by phone or WhatsApp), must be a real address when one
-         is typed. An empty form once opened the thank-you and then wiped whatever had been typed.
-         Only these are checked: the form keeps novalidate so the browser does not refuse a guest count over 45 or a
-         date on its own, because an enquiry for 50 is still a lead. The browser shows its own message at the first
-         empty or wrong field. */
-      var missing = Array.prototype.filter.call(form.querySelectorAll('[required], input[type=email]'), function (f) { return !f.checkValidity(); })[0];
-      if (missing) { missing.focus(); missing.reportValidity(); return; }
       if (errorLine) { errorLine.hidden = true; }
+      if (!checkForm()) { return; }
       if (!FORM_ENDPOINT) { openThanks(); return; }
       sending = true;
       var label = submitBtn.textContent;
       submitBtn.disabled = true;
       submitBtn.setAttribute('aria-busy', 'true');
       submitBtn.textContent = T.sending;
-      turnstileToken().then(function (token) { return send(enquiry(token)); }).then(function (ok) {
+      turnstileToken().then(function (token) {
+        // The visitor can still edit the form while the token is loading.
+        return checkForm() ? send(enquiry(token)) : null;
+      }).then(function (ok) {
         sending = false;
         submitBtn.disabled = false;
         submitBtn.removeAttribute('aria-busy');
         submitBtn.textContent = label;
+        if (ok === null) { return; }
         if (window.turnstile && tsWidget !== null) { window.turnstile.reset(tsWidget); }
         if (ok) {
           track('generate_lead', { link_location: 'form' });

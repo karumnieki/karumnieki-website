@@ -91,6 +91,31 @@ test('a wrong field answers 400 with the field name and sends nothing', async ()
   assert.equal(calls.length, 0);
 });
 
+const DATE_TEST_ENV = { ...ENV, WHATSAPP_TO: '37120000001' };
+
+test('an end date before the start answers 400 and sends neither message', async () => {
+  const calls = fakeFetch();
+  const r = await json(await worker.fetch(post({ ...GOOD, datums_no: '2027-07-15', datums_lidz: '2026-10-12' }), DATE_TEST_ENV));
+  assert.equal(r.status, 400);
+  assert.deepEqual(r.body, { ok: false, error: 'datums_lidz' });
+  assert.equal(calls.length, 0);
+});
+
+test('same-day, start only, end only and no dates still deliver both messages', async () => {
+  const date = '2027-07-15';
+  for (const [from, to] of [[date, date], [date, ''], ['', date], ['', '']]) {
+    const calls = fakeFetch();
+    const r = await json(await worker.fetch(post({ ...GOOD, datums_no: from, datums_lidz: to }), DATE_TEST_ENV));
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.channels, { email: true, whatsapp: true });
+    const mail = JSON.parse(calls.find(c => c.url.includes('brevo')).init.body);
+    assert.equal(mail.textContent.split('\n').find(line => line.startsWith('Datumi:')), 'Datumi: ' + (from || to ? '15.07.2027' : 'nav norādīts'));
+    const wa = JSON.parse(calls.find(c => c.url.includes('graph.facebook.com')).init.body);
+    const params = wa.template.components[0].parameters;
+    assert.deepEqual(params.slice(3, 5).map(p => p.text), [from, to].map(value => value ? '15.07.2027' : 'nav norādīts'));
+  }
+});
+
 test('both channels: the owner gets every field by e-mail (reply goes to the guest) and a WhatsApp template', async () => {
   const calls = fakeFetch();
   const r = await json(await worker.fetch(post(GOOD), ENV));

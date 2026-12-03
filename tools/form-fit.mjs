@@ -93,11 +93,21 @@ const ENDPOINT = 'https://form.test/send';
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
+  let mockTurnstile = false;
   await page.route('**/js/site.js*', async route => {
     const res = await route.fetch();
-    const js = (await res.text()).replace(/var FORM_ENDPOINT = '[^']*';/, `var FORM_ENDPOINT = '${ENDPOINT}';`);
+    let js = (await res.text()).replace(/var FORM_ENDPOINT = '[^']*';/, `var FORM_ENDPOINT = '${ENDPOINT}';`);
+    if (mockTurnstile) js = js.replace(/var TURNSTILE_SITEKEY = '[^']*';/, "var TURNSTILE_SITEKEY = 'test-site-key';");
     await route.fulfill({ response: res, body: js });
   });
+  await page.route(/^https:\/\/challenges\.cloudflare\.com\//, route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.turnstile = {
+      render: () => 1,
+      getResponse: () => window.testEnquiryToken || '',
+      reset: () => { window.testEnquiryToken = ''; }
+    }; window.karumniekiTurnstile();`,
+  }));
   let answer = { status: 200, body: { ok: true, channels: { email: true, whatsapp: true } }, delay: 0 };
   let sent = null;
   await page.route(ENDPOINT, async route => {
@@ -173,10 +183,78 @@ const ENDPOINT = 'https://form.test/send';
   if (!v.open) failures.push('retry: the second try did not open the thank-you');
   else { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
   if ((await view()).error) failures.push('retry: the error line stayed after a good send');
+
+  const from = page.locator('#f-from');
+  const to = page.locator('#f-to');
+  const late = '2027-07-15';
+  const early = '2026-10-12';
+  const dateMessage = lang === 'en' ? 'The end date cannot be before the start date.' : 'Beigu datums nevar būt agrāks par sākuma datumu.';
+  const submitIdle = () => page.waitForFunction(() => !document.querySelector('.btn-submit').disabled);
+  const checkDateError = async (caseName, start, end) => {
+    const date = await to.evaluate(el => ({
+      value: el.value, min: el.min, message: el.validationMessage, focused: document.activeElement === el,
+    }));
+    const state = await view();
+    if (sent || state.open) failures.push(`${caseName}: reversed dates submitted`);
+    if (state.name !== 'Testa Viesis' || await from.inputValue() !== start || date.value !== end) {
+      failures.push(`${caseName}: the form did not keep the visitor's entries`);
+    }
+    if (date.min !== start || date.message !== dateMessage || !date.focused) {
+      failures.push(`${caseName}: the end field lacks the minimum, localised error or focus`);
+    }
+    if (state.open) await page.keyboard.press('Escape');
+  };
+  await fillAll(); await from.fill(late); await to.fill(early);
+  sent = null;
+  await page.click('.btn-submit'); await submitIdle();
+  await checkDateError('reversed range entered directly', late, early);
+
+  await fillAll(); await from.fill(late);
+  sent = null;
+  await page.click('.btn-submit'); await submitIdle();
+  await checkDateError('start moved past the existing end', late, '2027-06-14');
+
+  for (const [caseName, start, end] of [
+    ['corrected to a same-day enquiry', late, late], ['start only', late, ''],
+    ['end only', '', early], ['no dates', '', ''],
+  ]) {
+    await page.fill('#f-name', 'Testa Viesis'); await page.fill('#f-tel', '+371 20000000');
+    await from.fill(late); await to.fill(end); await from.fill(start);
+    if (await to.getAttribute('min') !== (start || null)) failures.push(`${caseName}: the end constraint did not follow the start`);
+    sent = null;
+    await page.click('.btn-submit'); await submitIdle();
+    if (sent?.datums_no !== start || sent?.datums_lidz !== end || !(await view()).open) {
+      failures.push(`${caseName}: the expected dates did not submit successfully`);
+    } else {
+      if (await to.getAttribute('min') !== null || await to.evaluate(el => el.validationMessage)) {
+        failures.push(`${caseName}: reset kept the date constraint or error`);
+      }
+      await page.keyboard.press('Escape');
+    }
+  }
+
+  mockTurnstile = true;
+  await page.reload({ waitUntil: 'load' });
+  await fillAll();
+  await page.waitForFunction(() => !!window.turnstile);
+  sent = null;
+  await page.click('.btn-submit');
+  await from.fill(late);
+  if (!(await view()).disabled || sent) failures.push('Turnstile: the form did not wait for the token');
+  await page.evaluate(() => { window.testEnquiryToken = 'fake-enquiry-token'; });
+  await submitIdle();
+  await checkDateError('start changed while waiting for Turnstile', late, '2027-06-14');
+  await to.fill(late);
+  sent = null;
+  await page.click('.btn-submit'); await submitIdle();
+  if (sent?.datums_no !== late || sent?.datums_lidz !== late || sent?.['cf-turnstile-response'] !== 'fake-enquiry-token' || !(await view()).open) {
+    failures.push('Turnstile: the corrected range did not submit with a token');
+  }
+
   if (errors.length) failures.push('send: page errors ' + errors.join(' | '));
   await ctx.close();
 }
 
 await browser.close();
-console.log(failures.length ? 'FAIL: ' + failures.join('; ') : 'PASS: empty and bad e-mail refused and kept, no e-mail and 60 guests accepted, focus in and back; send: every field reaches the Worker, the thank-you only on delivery, error line on refusal or no network');
+console.log(failures.length ? 'FAIL: ' + failures.join('; ') : 'PASS: required fields, optional e-mail, 60 guests, and dialog focus; mocked sends cover delivery, errors, reversed dates (including during Turnstile), and valid optional or same-day dates');
 process.exit(failures.length ? 1 : 0);

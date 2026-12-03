@@ -66,6 +66,7 @@ export function readEnquiry(raw) {
   if (!d.vards) { return { error: 'vards' }; }
   if ((d.talrunis.match(/\d/g) || []).length < 7 || /[^\d\s+()./-]/.test(d.talrunis)) { return { error: 'talrunis' }; }
   if (d.epasts && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.epasts)) { return { error: 'epasts' }; }
+  if (d.datums_no && d.datums_lidz && d.datums_lidz < d.datums_no) { return { error: 'datums_lidz' }; }
   return { data: d };
 }
 
